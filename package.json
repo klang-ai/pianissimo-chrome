@@ -12,6 +12,7 @@
     "test": "node --test tests/unit/*.test.ts",
     "test:e2e": "playwright test",
     "test:real": "REAL_MODEL=1 playwright test tests/real-model.spec.ts",
+    "test:real:no": "playwright test tests/real-norwegian.spec.ts",
     "check": "npm run format:check && npm test && npm run build && npm run test:e2e",
     "preview": "vite preview --host 127.0.0.1",
     "models:download": "node scripts/download-models.mjs",

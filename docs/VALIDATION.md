@@ -41,3 +41,5 @@ The Swedish model can omit speech in artificially repeated inputs. A diagnostic 
 Model timestamps are estimates at 80 ms resolution. Live inference uses overlapping windows of a noncausal model, so provisional words can change. Compressed container indexes and accumulated transcript text still grow with duration; bounded PCM does not mean constant total memory.
 
 Chrome Web Store review and public availability are separate from passing the repository checks.
+
+`npm run test:real:no` checks a Norwegian export in the browser: Bokmål downloads only the stock four files, Nynorsk adds only `prompt.onnx`, and both standards transcribe the given clips. See the top of `tests/real-norwegian.spec.ts` for the inputs. On 2026-12-01 the unpublished int8 build matched the Python ONNX output on 2 of 4 short clips and differed by one word on the other 2 (int8 rounding in the browser runtime).
