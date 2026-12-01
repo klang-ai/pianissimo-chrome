@@ -3,13 +3,14 @@ import { resolve } from 'node:path';
 import { createServer } from 'node:http';
 import { createReadStream, statSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
-// Checks a Norwegian ONNX export before release: NO_MODELS is a folder with the int8 files as named
+// Checks a Norwegian ONNX export before release: NO_MODELS is a folder with the files as named
 // on Hugging Face, NO_CLIPS a folder with 16 kHz mono PCM16 WAVs, clips.jsonl and long-180s.wav.
 // Norwegian must be pinned in src/core/model.ts to those files' sizes and hashes.
 const models = process.env.NO_MODELS!;
+const quantization = process.env.NO_QUANTIZATION === 'int4' ? 'int4' : 'int8';
 const clips = process.env.NO_CLIPS!;
 test.skip(!models || !clips, 'Set NO_MODELS and NO_CLIPS.');
-test('Norwegian Bokmål and Nynorsk through the real int8 export', async ({ page }) => {
+test('Norwegian Bokmål and Nynorsk through the real export', async ({ page }) => {
   test.setTimeout(1800000);
   const requested: string[] = [];
   const errors: string[] = [];
@@ -46,13 +47,13 @@ test('Norwegian Bokmål and Nynorsk through the real int8 export', async ({ page
     for (const modelId of ['pianissimo-nb', 'pianissimo-nn']) {
       const before = requested.length;
       results[modelId] = await page.evaluate(
-        async ({ modelId, base, files, audio }) => {
+        async ({ modelId, base, files, audio, quantization }) => {
           const modulePath = '/sdk/pianissimo.js';
           const { Pianissimo } = await import(modulePath);
           const client = new Pianissimo();
           const out: Record<string, { text: string; seconds: number; duration: number }> = {};
           try {
-            await client.load({ modelId, quantization: 'int8', threads: 4, modelBaseUrl: base });
+            await client.load({ modelId, quantization, threads: 4, modelBaseUrl: base });
             for (const [i, name] of files.entries()) {
               const view = new DataView(new Uint8Array(audio[i]!).buffer);
               const pcm = new Float32Array((audio[i]!.length - 44) / 2);
@@ -65,18 +66,18 @@ test('Norwegian Bokmål and Nynorsk through the real int8 export', async ({ page
             client.dispose();
           }
         },
-        { modelId, base, files, audio },
+        { modelId, base, files, audio, quantization },
       );
       downloads[modelId] = requested.slice(before);
     }
     await writeFile(
-      test.info().outputPath('norwegian.json'),
+      test.info().outputPath(`norwegian-${quantization}.json`),
       JSON.stringify({ results, requested, rows }, null, 2),
     );
     console.log('RESULTS', JSON.stringify(results, null, 1));
     expect(downloads['pianissimo-nb']!.sort()).toEqual([
-      'decoder_joint-model.int8.onnx',
-      'encoder-model.int8.onnx',
+      `decoder_joint-model.${quantization}.onnx`,
+      `encoder-model.${quantization}.onnx`,
       'nemo128.onnx',
       'vocab.txt',
     ]);

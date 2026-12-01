@@ -82,20 +82,37 @@ function danishAssets(quantization: Quantization): Asset[] {
   ].map((name) => ({ name, ...danishFiles[name]! }));
 }
 
-// TODO(release): fill in the published revision, byte sizes and SHA-256 hashes from
-// KlangAI/pianissimo-no-onnx (see docs/pianissimo-no-manifest.json). Until every value is
-// pinned, the Norwegian entries stay out of MODELS and `npm run release` refuses to package.
 export const NORWEGIAN_MODEL = 'KlangAI/pianissimo-no-onnx' as const;
-export const NORWEGIAN_REVISION = 'TODO(release)';
-const unpinned = { bytes: 0, sha256: 'TODO(release)' };
+export const NORWEGIAN_REVISION = '0069401253be113f60dc8e0fa9a80ae8cd9a0f0d';
 const norwegianFiles: Record<string, Omit<Asset, 'name'>> = {
-  'encoder-model.int8.onnx': unpinned,
-  'decoder_joint-model.int8.onnx': unpinned,
-  'encoder-model.int4.onnx': unpinned,
-  'decoder_joint-model.int4.onnx': unpinned,
-  'nemo128.onnx': unpinned,
-  'vocab.txt': unpinned,
-  'prompt.onnx': unpinned,
+  'encoder-model.int8.onnx': {
+    bytes: 648153975,
+    sha256: 'dda868690225e5348ac1c2cc31957959afe1970119bd6542559f6845a111309a',
+  },
+  'decoder_joint-model.int8.onnx': {
+    bytes: 53639765,
+    sha256: '073abf9dfd0ce7b6599dd601d42282b2f080da10afae634f2c7989b153295314',
+  },
+  'encoder-model.int4.onnx': {
+    bytes: 514192416,
+    sha256: 'af5aeb096284d906333a00c1a6eb085d9a3df507c36eaaeca3274e28c5c73c36',
+  },
+  'decoder_joint-model.int4.onnx': {
+    bytes: 28480555,
+    sha256: '3c111dce2545b15572fc39c3c1425cecfa26703d46f6c28e4eb8efb6400bdf94',
+  },
+  'nemo128.onnx': {
+    bytes: 138824,
+    sha256: '5b4a84c52eeaa615dc46d781cc7e4598f9b432184831d57493c48adcd01371a9',
+  },
+  'vocab.txt': {
+    bytes: 93939,
+    sha256: 'd58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d',
+  },
+  'prompt.onnx': {
+    bytes: 17839475,
+    sha256: 'fecaff2a6e3a95e2f7c441263062f7f04d33ea80bdcee308f7e93c4c4dbc2879',
+  },
 };
 function norwegianAssets(quantization: Quantization): Asset[] {
   if (quantization !== 'int8' && quantization !== 'int4') throw new Error('Unknown model variant.');
