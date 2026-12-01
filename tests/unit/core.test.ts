@@ -5,9 +5,8 @@ import { audioChunks, validateAudio } from '../../src/core/audio.ts';
 import { exportTranscript } from '../../src/core/export.ts';
 import {
   assetsFor,
-  BOKMAL_PROMPT,
+  checkPromptInterface,
   downloadMegabytes,
-  encoderPrompt,
   getModel,
   isPinned,
   MODELS,
@@ -129,19 +128,26 @@ test('models isolate identical filenames and reject unavailable variants', () =>
       }
 });
 
-test('Bokmål and Nynorsk share one Norwegian download and differ only in prompt', () => {
+test('Bokmål and Nynorsk share one Norwegian download; Nynorsk adds prompt.onnx', () => {
   const bokmal = REGISTERED_MODELS.find((model) => model.id === 'pianissimo-nb')!;
   const nynorsk = REGISTERED_MODELS.find((model) => model.id === 'pianissimo-nn')!;
   assert.equal(bokmal.language, 'nb');
   assert.equal(nynorsk.language, 'nn');
-  assert.equal(bokmal.promptIndex, BOKMAL_PROMPT);
+  assert.equal(bokmal.promptIndex, undefined);
   assert.equal(nynorsk.promptIndex, NYNORSK_PROMPT);
   assert.equal(bokmal.repo, 'KlangAI/pianissimo-no-onnx');
   assert.equal(bokmal.cacheDirectory, nynorsk.cacheDirectory);
   assert.equal(bokmal.baseUrl, nynorsk.baseUrl);
-  for (const quantization of ['int8', 'int4'] as const)
-    assert.deepEqual(bokmal.assets(quantization), nynorsk.assets(quantization));
-  assert.ok(MODELS.every((model) => model.promptIndex === undefined || isPinned(model)));
+  for (const quantization of ['int8', 'int4'] as const) {
+    const shared = bokmal.assets(quantization);
+    const withPrompt = nynorsk.assets(quantization);
+    assert.deepEqual(withPrompt.slice(0, shared.length), shared);
+    assert.deepEqual(
+      withPrompt.slice(shared.length).map((asset) => asset.name),
+      ['prompt.onnx'],
+    );
+  }
+  assert.ok(MODELS.every((model) => !model.repo.includes('-no-') || isPinned(model)));
   for (const model of [bokmal, nynorsk])
     if (!isPinned(model)) {
       assert.ok(!MODELS.includes(model));
@@ -149,16 +155,19 @@ test('Bokmål and Nynorsk share one Norwegian download and differ only in prompt
     }
 });
 
-test('prompt_index is fed only to an encoder that lists it, and only for Norwegian', () => {
-  const prompted = { inputNames: ['audio_signal', 'length', 'prompt_index'] };
-  const plain = { inputNames: ['audio_signal', 'length'] };
-  assert.equal(encoderPrompt(prompted, BOKMAL_PROMPT), 103n);
-  assert.equal(encoderPrompt(prompted, NYNORSK_PROMPT), 104n);
-  for (const id of ['pianissimo-sv', 'pianissimo-da', 'parakeet-tdt-v3']) {
-    assert.equal(encoderPrompt(plain, getModel(id).promptIndex), undefined);
-    assert.equal(encoderPrompt(prompted, getModel(id).promptIndex), undefined);
-  }
-  // An unlisted input can only produce the graph's default, which is Bokmål.
-  assert.equal(encoderPrompt(plain, BOKMAL_PROMPT), undefined);
-  assert.throws(() => encoderPrompt(plain, NYNORSK_PROMPT), /written standard/u);
+test('Nynorsk needs an encoder that returns encoder_states and a prompt graph that takes them', () => {
+  const encoder = { outputNames: ['outputs', 'encoded_lengths', 'encoder_states'] };
+  const prompt = { inputNames: ['encoder_states', 'prompt_index'], outputNames: ['outputs'] };
+  checkPromptInterface(encoder, prompt);
+  assert.throws(
+    () => checkPromptInterface({ outputNames: ['outputs', 'encoded_lengths'] }, prompt),
+    /written standard/u,
+  );
+  assert.throws(
+    () =>
+      checkPromptInterface(encoder, { inputNames: ['encoder_states'], outputNames: ['outputs'] }),
+    /written standard/u,
+  );
+  for (const id of ['pianissimo-sv', 'pianissimo-da', 'parakeet-tdt-v3'])
+    assert.equal(getModel(id).promptIndex, undefined);
 });

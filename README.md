@@ -51,7 +51,7 @@ Live text is provisional and can change until processed. Review the finished tra
 
 The Danish Pianissimo model is downloaded from Hugging Face starting on its launch day, 2 November 2026. On Klang's own Danish test sets, it is the most accurate open Danish speech recognition model.
 
-The Norwegian Pianissimo model writes either Bokmål or Nynorsk. **Norwegian Bokmål** and **Norwegian Nynorsk** use the same download; only the written standard of the transcript differs. Switching between them reloads the model from the cache.
+The Norwegian Pianissimo model writes either Bokmål or Nynorsk. **Norwegian Bokmål** and **Norwegian Nynorsk** use the same download; Nynorsk adds one small extra file. Only the written standard of the transcript differs. Switching between them reloads the model from the cache.
 
 Multilingual mode automatically recognizes 25 European languages. See **Settings → Supported languages** for the complete list. Norwegian is not supported by this model; choose a Norwegian entry instead. Choose the model before loading; switching models releases the current model and keeps each download cached separately.
 

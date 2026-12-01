@@ -95,6 +95,7 @@ const norwegianFiles: Record<string, Omit<Asset, 'name'>> = {
   'decoder_joint-model.int4.onnx': unpinned,
   'nemo128.onnx': unpinned,
   'vocab.txt': unpinned,
+  'prompt.onnx': unpinned,
 };
 function norwegianAssets(quantization: Quantization): Asset[] {
   if (quantization !== 'int8' && quantization !== 'int4') throw new Error('Unknown model variant.');
@@ -105,23 +106,29 @@ function norwegianAssets(quantization: Quantization): Asset[] {
     'vocab.txt',
   ].map((name) => ({ name, ...norwegianFiles[name]! }));
 }
-/** Values for the Norwegian encoder's `prompt_index` input, which selects the written standard. */
+/**
+ * The Norwegian encoder has Bokmål built in, so stock Parakeet tools get Bokmål. It also returns
+ * `encoder_states`, the states before the written-standard prompt. Nynorsk runs those through
+ * prompt.onnx with another prompt index, which replaces the encoder's `outputs`.
+ */
 export const BOKMAL_PROMPT = 103;
 export const NYNORSK_PROMPT = 104;
-export const PROMPT_INPUT = 'prompt_index';
-/**
- * The prompt index to feed the encoder, or undefined to leave the input out. Swedish and Danish
- * graphs have no such input. A Norwegian graph that does not list it can only produce its
- * built-in default (Bokmål), so asking it for Nynorsk fails instead of silently returning Bokmål.
- */
-export function encoderPrompt(
-  session: { inputNames: readonly string[] },
-  promptIndex: number | undefined,
-): bigint | undefined {
-  if (promptIndex === undefined) return undefined;
-  if (session.inputNames.includes(PROMPT_INPUT)) return BigInt(promptIndex);
-  if (promptIndex === BOKMAL_PROMPT) return undefined;
-  throw new Error('This model cannot transcribe in the selected written standard.');
+export const PROMPT_FILE = 'prompt.onnx';
+function nynorskAssets(quantization: Quantization): Asset[] {
+  return [...norwegianAssets(quantization), { name: PROMPT_FILE, ...norwegianFiles[PROMPT_FILE]! }];
+}
+/** Throws unless the sessions expose the prompt interface described above. */
+export function checkPromptInterface(
+  encoder: { outputNames: readonly string[] },
+  prompt: { inputNames: readonly string[]; outputNames: readonly string[] },
+): void {
+  if (
+    !encoder.outputNames.includes('encoder_states') ||
+    !prompt.inputNames.includes('encoder_states') ||
+    !prompt.inputNames.includes('prompt_index') ||
+    !prompt.outputNames.includes('outputs')
+  )
+    throw new Error('This model cannot transcribe in the selected written standard.');
 }
 
 export const PARAKEET_REVISION = '8f23f0c03c8761650bdb5b40aaf3e40d2c15f1ce';
@@ -192,7 +199,7 @@ interface ModelDefinition {
   durationBins: number;
   quantizations: readonly Quantization[];
   assets: (quantization: Quantization) => Asset[];
-  /** Fed to the encoder's `prompt_index` input. Entries that share a download differ only here. */
+  /** Run through prompt.onnx after the encoder; the last asset must be that file. */
   promptIndex?: number;
 }
 /** Entries use 16 kHz audio, 128-bin preprocessing and an 80 ms TDT frame stride. */
@@ -235,7 +242,6 @@ export const REGISTERED_MODELS: readonly ModelDefinition[] = [
     durationBins: 5,
     quantizations: ['int8', 'int4'],
     assets: norwegianAssets,
-    promptIndex: BOKMAL_PROMPT,
   },
   {
     id: 'pianissimo-nn',
@@ -248,7 +254,7 @@ export const REGISTERED_MODELS: readonly ModelDefinition[] = [
     cacheDirectory: `pianissimo-no-${NORWEGIAN_REVISION}`,
     durationBins: 5,
     quantizations: ['int8', 'int4'],
-    assets: norwegianAssets,
+    assets: nynorskAssets,
     promptIndex: NYNORSK_PROMPT,
   },
   {

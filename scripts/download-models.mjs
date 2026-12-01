@@ -32,6 +32,7 @@ const names = [
       'nemo128.onnx',
       'vocab.txt',
       'config.json',
+      ...(model === 'pianissimo-no' ? ['prompt.onnx'] : []),
     ]),
   ),
 ];

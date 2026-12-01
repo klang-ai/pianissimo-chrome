@@ -22,6 +22,10 @@
       "bytes": 0,
       "sha256": "TODO(release)"
     },
+    "prompt.onnx": {
+      "bytes": 0,
+      "sha256": "TODO(release)"
+    },
     "nemo128.onnx": {
       "bytes": 0,
       "sha256": "TODO(release)"
