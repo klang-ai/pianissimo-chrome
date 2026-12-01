@@ -14,7 +14,7 @@ Version 0.3.0 was submitted for review on 5 October 2026 with automatic publicat
 
 **Description:**
 
-Pianissimo is Klang’s open speech-to-text model for Swedish and Danish, with more languages on the way. This extension lets you run it directly in Chrome.
+Pianissimo is Klang’s open speech-to-text model for Swedish, Danish and Norwegian (Bokmål and Nynorsk), with more languages on the way. This extension lets you run it directly in Chrome.
 
 Transcribe an audio file or record from your microphone. Your audio and transcripts stay on your computer.
 

@@ -1,6 +1,6 @@
 import * as ort from 'onnxruntime-web/wasm';
 import { modelFile } from './cache.ts';
-import { getModel } from './model.ts';
+import { encoderPrompt, getModel, PROMPT_INPUT } from './model.ts';
 import { argmax, normalizeText, parseVocabulary, tokensToWords, type Token } from './text.ts';
 import { audioChunks, SAMPLE_RATE, validateAudio } from './audio.ts';
 import type { LoadOptions, Progress, Quantization, Transcript, Word } from './types.ts';
@@ -13,6 +13,7 @@ function integer(type: string, values: number[], dimensions: number[]): ort.Tens
     : new ort.Tensor('int64', BigInt64Array.from(values.map(BigInt)), dimensions);
 }
 export class Engine {
+  private readonly prompt: bigint | undefined;
   private constructor(
     private encoder: ort.InferenceSession,
     private decoder: ort.InferenceSession,
@@ -20,7 +21,9 @@ export class Engine {
     private vocabulary: string[],
     readonly quantization: Quantization,
     private model: ReturnType<typeof getModel>,
-  ) {}
+  ) {
+    this.prompt = encoderPrompt(encoder, model.promptIndex);
+  }
 
   static async load(
     options: Omit<LoadOptions, 'signal' | 'onProgress'>,
@@ -75,6 +78,10 @@ export class Engine {
   private async chunk(audio: Float32Array): Promise<Word[]> {
     const waveforms = new ort.Tensor('float32', audio, [1, audio.length]);
     const waveforms_lens = new ort.Tensor('int64', BigInt64Array.of(BigInt(audio.length)), [1]);
+    const prompt =
+      this.prompt === undefined
+        ? undefined
+        : new ort.Tensor('int64', BigInt64Array.of(this.prompt), []);
     let features: Record<string, ort.Tensor> = {};
     let encoded: Record<string, ort.Tensor> = {};
     try {
@@ -82,6 +89,7 @@ export class Engine {
       encoded = await this.encoder.run({
         audio_signal: features.features!,
         length: features.features_lens!,
+        ...(prompt && { [PROMPT_INPUT]: prompt }),
       });
       const output = encoded.outputs!;
       const [batch, channels, frames] = output.dims;
@@ -93,6 +101,7 @@ export class Engine {
     } finally {
       waveforms.dispose();
       waveforms_lens.dispose();
+      prompt?.dispose();
       dispose(features);
       dispose(encoded);
     }

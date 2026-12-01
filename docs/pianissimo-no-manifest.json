@@ -1,0 +1,34 @@
+{
+  "repo": "KlangAI/pianissimo-no-onnx",
+  "revision": "TODO(release)",
+  "files": {
+    "config.json": {
+      "bytes": 0,
+      "sha256": "TODO(release)"
+    },
+    "decoder_joint-model.int4.onnx": {
+      "bytes": 0,
+      "sha256": "TODO(release)"
+    },
+    "decoder_joint-model.int8.onnx": {
+      "bytes": 0,
+      "sha256": "TODO(release)"
+    },
+    "encoder-model.int4.onnx": {
+      "bytes": 0,
+      "sha256": "TODO(release)"
+    },
+    "encoder-model.int8.onnx": {
+      "bytes": 0,
+      "sha256": "TODO(release)"
+    },
+    "nemo128.onnx": {
+      "bytes": 0,
+      "sha256": "TODO(release)"
+    },
+    "vocab.txt": {
+      "bytes": 0,
+      "sha256": "TODO(release)"
+    }
+  }
+}

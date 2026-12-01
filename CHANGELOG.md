@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Norwegian transcription with Klang Pianissimo for Norwegian (INT8 and INT4). Choose **Norwegian Bokmål** or **Norwegian Nynorsk**; both use the same download.
+
 ## 0.4.0
 
 - Danish transcription with Klang Pianissimo for Danish (INT8 and INT4), downloaded from Hugging Face from its launch day.

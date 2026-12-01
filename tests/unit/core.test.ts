@@ -3,7 +3,17 @@ import assert from 'node:assert/strict';
 import { argmax, normalizeText, parseVocabulary, tokensToWords } from '../../src/core/text.ts';
 import { audioChunks, validateAudio } from '../../src/core/audio.ts';
 import { exportTranscript } from '../../src/core/export.ts';
-import { assetsFor, getModel, MODELS, downloadMegabytes } from '../../src/core/model.ts';
+import {
+  assetsFor,
+  BOKMAL_PROMPT,
+  downloadMegabytes,
+  encoderPrompt,
+  getModel,
+  isPinned,
+  MODELS,
+  NYNORSK_PROMPT,
+  REGISTERED_MODELS,
+} from '../../src/core/model.ts';
 import type { Transcript } from '../../src/core/types.ts';
 
 test('Swedish word boundaries and punctuation survive token decoding', () => {
@@ -105,11 +115,50 @@ test('models isolate identical filenames and reject unavailable variants', () =>
   assert.notEqual(danish.assets('int8')[0]!.sha256, swedish.assets('int8')[0]!.sha256);
   assert.equal(downloadMegabytes(danish, 'int8'), 684);
   assert.equal(downloadMegabytes(danish, 'int4'), 525);
-  assert.equal(new Set(MODELS.map((model) => model.cacheDirectory)).size, MODELS.length);
+  for (const model of REGISTERED_MODELS)
+    for (const other of REGISTERED_MODELS)
+      if (model.cacheDirectory === other.cacheDirectory) {
+        assert.equal(model.repo, other.repo);
+        assert.equal(model.revision, other.revision);
+      }
   for (const model of MODELS)
     for (const quantization of model.quantizations)
       for (const asset of model.assets(quantization)) {
         assert.match(asset.sha256, /^[a-f0-9]{64}$/u);
         assert.ok(asset.bytes > 0);
       }
+});
+
+test('Bokmål and Nynorsk share one Norwegian download and differ only in prompt', () => {
+  const bokmal = REGISTERED_MODELS.find((model) => model.id === 'pianissimo-nb')!;
+  const nynorsk = REGISTERED_MODELS.find((model) => model.id === 'pianissimo-nn')!;
+  assert.equal(bokmal.language, 'nb');
+  assert.equal(nynorsk.language, 'nn');
+  assert.equal(bokmal.promptIndex, BOKMAL_PROMPT);
+  assert.equal(nynorsk.promptIndex, NYNORSK_PROMPT);
+  assert.equal(bokmal.repo, 'KlangAI/pianissimo-no-onnx');
+  assert.equal(bokmal.cacheDirectory, nynorsk.cacheDirectory);
+  assert.equal(bokmal.baseUrl, nynorsk.baseUrl);
+  for (const quantization of ['int8', 'int4'] as const)
+    assert.deepEqual(bokmal.assets(quantization), nynorsk.assets(quantization));
+  assert.ok(MODELS.every((model) => model.promptIndex === undefined || isPinned(model)));
+  for (const model of [bokmal, nynorsk])
+    if (!isPinned(model)) {
+      assert.ok(!MODELS.includes(model));
+      assert.throws(() => getModel(model.id), /not available/u);
+    }
+});
+
+test('prompt_index is fed only to an encoder that lists it, and only for Norwegian', () => {
+  const prompted = { inputNames: ['audio_signal', 'length', 'prompt_index'] };
+  const plain = { inputNames: ['audio_signal', 'length'] };
+  assert.equal(encoderPrompt(prompted, BOKMAL_PROMPT), 103n);
+  assert.equal(encoderPrompt(prompted, NYNORSK_PROMPT), 104n);
+  for (const id of ['pianissimo-sv', 'pianissimo-da', 'parakeet-tdt-v3']) {
+    assert.equal(encoderPrompt(plain, getModel(id).promptIndex), undefined);
+    assert.equal(encoderPrompt(prompted, getModel(id).promptIndex), undefined);
+  }
+  // An unlisted input can only produce the graph's default, which is Bokmål.
+  assert.equal(encoderPrompt(plain, BOKMAL_PROMPT), undefined);
+  assert.throws(() => encoderPrompt(plain, NYNORSK_PROMPT), /written standard/u);
 });
