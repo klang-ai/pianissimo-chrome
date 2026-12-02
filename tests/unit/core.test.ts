@@ -3,7 +3,16 @@ import assert from 'node:assert/strict';
 import { argmax, normalizeText, parseVocabulary, tokensToWords } from '../../src/core/text.ts';
 import { audioChunks, validateAudio } from '../../src/core/audio.ts';
 import { exportTranscript } from '../../src/core/export.ts';
-import { assetsFor, getModel, MODELS, downloadMegabytes } from '../../src/core/model.ts';
+import {
+  assetsFor,
+  checkPromptInterface,
+  downloadMegabytes,
+  getModel,
+  isPinned,
+  MODELS,
+  NYNORSK_PROMPT,
+  REGISTERED_MODELS,
+} from '../../src/core/model.ts';
 import type { Transcript } from '../../src/core/types.ts';
 
 test('Swedish word boundaries and punctuation survive token decoding', () => {
@@ -105,11 +114,60 @@ test('models isolate identical filenames and reject unavailable variants', () =>
   assert.notEqual(danish.assets('int8')[0]!.sha256, swedish.assets('int8')[0]!.sha256);
   assert.equal(downloadMegabytes(danish, 'int8'), 684);
   assert.equal(downloadMegabytes(danish, 'int4'), 525);
-  assert.equal(new Set(MODELS.map((model) => model.cacheDirectory)).size, MODELS.length);
+  for (const model of REGISTERED_MODELS)
+    for (const other of REGISTERED_MODELS)
+      if (model.cacheDirectory === other.cacheDirectory) {
+        assert.equal(model.repo, other.repo);
+        assert.equal(model.revision, other.revision);
+      }
   for (const model of MODELS)
     for (const quantization of model.quantizations)
       for (const asset of model.assets(quantization)) {
         assert.match(asset.sha256, /^[a-f0-9]{64}$/u);
         assert.ok(asset.bytes > 0);
       }
+});
+
+test('Bokmål and Nynorsk share one Norwegian download; Nynorsk adds prompt.onnx', () => {
+  const bokmal = REGISTERED_MODELS.find((model) => model.id === 'pianissimo-nb')!;
+  const nynorsk = REGISTERED_MODELS.find((model) => model.id === 'pianissimo-nn')!;
+  assert.equal(bokmal.language, 'nb');
+  assert.equal(nynorsk.language, 'nn');
+  assert.equal(bokmal.promptIndex, undefined);
+  assert.equal(nynorsk.promptIndex, NYNORSK_PROMPT);
+  assert.equal(bokmal.repo, 'KlangAI/pianissimo-no-onnx');
+  assert.equal(bokmal.cacheDirectory, nynorsk.cacheDirectory);
+  assert.equal(bokmal.baseUrl, nynorsk.baseUrl);
+  for (const quantization of ['int8', 'int4'] as const) {
+    const shared = bokmal.assets(quantization);
+    const withPrompt = nynorsk.assets(quantization);
+    assert.deepEqual(withPrompt.slice(0, shared.length), shared);
+    assert.deepEqual(
+      withPrompt.slice(shared.length).map((asset) => asset.name),
+      ['prompt.onnx'],
+    );
+  }
+  assert.ok(MODELS.every((model) => !model.repo.includes('-no-') || isPinned(model)));
+  for (const model of [bokmal, nynorsk])
+    if (!isPinned(model)) {
+      assert.ok(!MODELS.includes(model));
+      assert.throws(() => getModel(model.id), /not available/u);
+    }
+});
+
+test('Nynorsk needs an encoder that returns encoder_states and a prompt graph that takes them', () => {
+  const encoder = { outputNames: ['outputs', 'encoded_lengths', 'encoder_states'] };
+  const prompt = { inputNames: ['encoder_states', 'prompt_index'], outputNames: ['outputs'] };
+  checkPromptInterface(encoder, prompt);
+  assert.throws(
+    () => checkPromptInterface({ outputNames: ['outputs', 'encoded_lengths'] }, prompt),
+    /written standard/u,
+  );
+  assert.throws(
+    () =>
+      checkPromptInterface(encoder, { inputNames: ['encoder_states'], outputNames: ['outputs'] }),
+    /written standard/u,
+  );
+  for (const id of ['pianissimo-sv', 'pianissimo-da', 'parakeet-tdt-v3'])
+    assert.equal(getModel(id).promptIndex, undefined);
 });

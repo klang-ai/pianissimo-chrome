@@ -1,5 +1,9 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { REGISTERED_MODELS, isPinned } from '../src/core/model.ts';
+const norwegianPinned = REGISTERED_MODELS.filter((model) =>
+  model.id.startsWith('pianissimo-n'),
+).every(isPinned);
 test('initial UI, keyboard access, narrow screen and accessibility', async ({ page }) => {
   const requests: string[] = [];
   page.on('request', (request) => requests.push(request.url()));
@@ -102,6 +106,7 @@ test('Danish selection shows its download, precisions and model page', async ({ 
   await expect(page.locator('#language option')).toHaveText([
     'Swedish',
     'Danish',
+    ...(norwegianPinned ? ['Norwegian Bokmål', 'Norwegian Nynorsk'] : []),
     'Multilingual · Parakeet',
   ]);
   await page.locator('#language').selectOption('pianissimo-da');
@@ -121,5 +126,30 @@ test('Danish selection shows its download, precisions and model page', async ({ 
   await expect(page.locator('#model-attribution')).toHaveAttribute(
     'href',
     'https://huggingface.co/KlangAI/pianissimo-sv-onnx',
+  );
+});
+
+test('Norwegian Bokmål and Nynorsk share one download and model page; Nynorsk adds prompt.onnx', async ({
+  page,
+}) => {
+  await page.goto('/popup.html');
+  if (!norwegianPinned) {
+    await expect(page.locator('#language option', { hasText: 'Norwegian' })).toHaveCount(0);
+    return;
+  }
+  const megabytes = async () =>
+    Number((await page.locator('#download-size').textContent())!.match(/\d+/u)![0]);
+  await page.locator('#language').selectOption('pianissimo-nb');
+  const bokmal = await megabytes();
+  await page.locator('#language').selectOption('pianissimo-nn');
+  await expect(page.locator('#language option:checked')).toHaveText('Norwegian Nynorsk');
+  expect((await megabytes()) - bokmal).toBe(18);
+  await page.locator('#settings-open').click();
+  await expect(page.locator('#model-name')).toHaveText('Pianissimo');
+  await expect(page.locator('#quantization option')).toHaveCount(2);
+  await expect(page.locator('#supported-languages')).toBeHidden();
+  await expect(page.locator('#model-attribution')).toHaveAttribute(
+    'href',
+    'https://huggingface.co/KlangAI/pianissimo-no-onnx',
   );
 });

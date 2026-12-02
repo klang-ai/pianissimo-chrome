@@ -5,6 +5,10 @@ const { version } = JSON.parse(await readFile('package.json', 'utf8'));
 const manifest = JSON.parse(await readFile('dist/manifest.json', 'utf8'));
 if (manifest.version !== version)
   throw new Error('Package and extension versions must match before release.');
+const { REGISTERED_MODELS, isPinned } = await import('../src/core/model.ts');
+const unpinned = REGISTERED_MODELS.filter((model) => !isPinned(model)).map((model) => model.id);
+if (unpinned.length)
+  throw new Error(`Pin the revision, sizes and hashes of ${unpinned.join(', ')} before release.`);
 await mkdir('release', { recursive: true });
 const staging = `release/pianissimo-chrome-${version}`;
 await rm(staging, { recursive: true, force: true });

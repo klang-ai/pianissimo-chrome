@@ -7,6 +7,7 @@ const model = modelFlag?.slice('--model='.length) ?? 'pianissimo-sv';
 const manifests = {
   'pianissimo-sv': 'upstream-manifest.json',
   'pianissimo-da': 'pianissimo-da-manifest.json',
+  'pianissimo-no': 'pianissimo-no-manifest.json',
   'parakeet-tdt-v3': 'parakeet-manifest.json',
 };
 if (!manifests[model]) throw new Error('Unknown model.');
@@ -17,6 +18,8 @@ const manifest = JSON.parse(
 const swedish = model === 'pianissimo-sv';
 const revision = swedish ? '63730c6021234f26b9bbae9a07a04fec39e7a52e' : manifest.revision;
 const repo = swedish ? manifest.model : manifest.repo;
+if (!/^[0-9a-f]{40}$/u.test(revision))
+  throw new Error(`${manifests[model]} has no pinned revision yet (${revision}).`);
 const requested = args.filter((arg) => arg !== modelFlag);
 const variants = requested.length ? requested : multilingual ? ['int8'] : ['int8', 'int4'];
 if (variants.some((q) => !(multilingual ? ['int8'] : ['int8', 'int4']).includes(q)))
@@ -29,6 +32,7 @@ const names = [
       'nemo128.onnx',
       'vocab.txt',
       'config.json',
+      ...(model === 'pianissimo-no' ? ['prompt.onnx'] : []),
     ]),
   ),
 ];

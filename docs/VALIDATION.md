@@ -24,6 +24,8 @@ See [CONTRIBUTING.md](../CONTRIBUTING.md) for commands and download requirements
 
 `test:danish` checks Danish Pianissimo INT8 and INT4 on the human-recorded Danish FLEURS sample, requiring no more word errors than Parakeet's native reference. It also checks silence, the transcript's model and language fields, switching to Swedish and offline cache reuse. One short clip is a compatibility check, not a Danish accuracy benchmark.
 
+Norwegian Bokmål and Nynorsk have not been checked against the real `KlangAI/pianissimo-no-onnx` export yet. Unit tests cover the shared download, that only Nynorsk adds `prompt.onnx`, and that Nynorsk refuses to load unless the encoder returns `encoder_states` and `prompt.onnx` takes `encoder_states` and `prompt_index`.
+
 `test:extension:real` and `test:parakeet:extension` download real model weights under the production extension CSP. They exercise the actual popup, recording while the popup is closed, final audio flushing, file inference offline and model reload. The Swedish suite also tests controlled permission denial/retry, permission-window closure and service-worker restart. Audio comes from Chrome's WAV-backed test microphone.
 
 `test:endurance` generates a 7,210-second WAV with five copies of a FLEURS utterance around timestamp boundaries. It checks inference through the last utterance, cancellation and cached reload. This sparse-speech input is not a continuous-conversation benchmark. The optional two-hour MP3 decoder check is documented in [fixture provenance](../tests/fixtures/README.md).
@@ -39,3 +41,5 @@ The Swedish model can omit speech in artificially repeated inputs. A diagnostic 
 Model timestamps are estimates at 80 ms resolution. Live inference uses overlapping windows of a noncausal model, so provisional words can change. Compressed container indexes and accumulated transcript text still grow with duration; bounded PCM does not mean constant total memory.
 
 Chrome Web Store review and public availability are separate from passing the repository checks.
+
+`npm run test:real:no` checks a Norwegian export in the browser: Bokmål downloads only the stock four files, Nynorsk adds only `prompt.onnx`, and both standards transcribe the given clips. See the top of `tests/real-norwegian.spec.ts` for the inputs. On 2026-12-01 the unpublished int8 build matched the Python ONNX output on 2 of 4 short clips and differed by one word on the other 2 (int8 rounding in the browser runtime).

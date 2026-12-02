@@ -1,0 +1,38 @@
+{
+  "repo": "KlangAI/pianissimo-no-onnx",
+  "revision": "787efb7be7493f05df20fa8693772d68ce1f3304",
+  "files": {
+    "config.json": {
+      "bytes": 261,
+      "sha256": "abe9e29a004fa73f0bf7196990b79f0208df42f2869d7a44fa987d17caef5637"
+    },
+    "decoder_joint-model.int4.onnx": {
+      "bytes": 28480555,
+      "sha256": "3c111dce2545b15572fc39c3c1425cecfa26703d46f6c28e4eb8efb6400bdf94"
+    },
+    "decoder_joint-model.int8.onnx": {
+      "bytes": 53639765,
+      "sha256": "073abf9dfd0ce7b6599dd601d42282b2f080da10afae634f2c7989b153295314"
+    },
+    "encoder-model.int4.onnx": {
+      "bytes": 514192416,
+      "sha256": "af5aeb096284d906333a00c1a6eb085d9a3df507c36eaaeca3274e28c5c73c36"
+    },
+    "encoder-model.int8.onnx": {
+      "bytes": 648153975,
+      "sha256": "dda868690225e5348ac1c2cc31957959afe1970119bd6542559f6845a111309a"
+    },
+    "prompt.onnx": {
+      "bytes": 17839475,
+      "sha256": "fecaff2a6e3a95e2f7c441263062f7f04d33ea80bdcee308f7e93c4c4dbc2879"
+    },
+    "nemo128.onnx": {
+      "bytes": 138824,
+      "sha256": "5b4a84c52eeaa615dc46d781cc7e4598f9b432184831d57493c48adcd01371a9"
+    },
+    "vocab.txt": {
+      "bytes": 93939,
+      "sha256": "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d"
+    }
+  }
+}

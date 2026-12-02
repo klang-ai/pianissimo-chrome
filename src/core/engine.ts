@@ -1,6 +1,6 @@
 import * as ort from 'onnxruntime-web/wasm';
 import { modelFile } from './cache.ts';
-import { getModel } from './model.ts';
+import { checkPromptInterface, getModel } from './model.ts';
 import { argmax, normalizeText, parseVocabulary, tokensToWords, type Token } from './text.ts';
 import { audioChunks, SAMPLE_RATE, validateAudio } from './audio.ts';
 import type { LoadOptions, Progress, Quantization, Transcript, Word } from './types.ts';
@@ -20,7 +20,13 @@ export class Engine {
     private vocabulary: string[],
     readonly quantization: Quantization,
     private model: ReturnType<typeof getModel>,
-  ) {}
+    private prompt: ort.InferenceSession | undefined,
+  ) {
+    if (model.promptIndex !== undefined) {
+      if (!prompt) throw new Error('Prompt model is missing.');
+      checkPromptInterface(encoder, prompt);
+    }
+  }
 
   static async load(
     options: Omit<LoadOptions, 'signal' | 'onProgress'>,
@@ -48,10 +54,12 @@ export class Engine {
       );
     const sessions: ort.InferenceSession[] = [];
     try {
-      for (let i = 0; i < 3; i++) {
-        progress({ phase: 'load', fraction: i / 3 });
+      // Order: encoder, decoder, preprocessor, vocabulary, then prompt.onnx when the model has one.
+      const graphs = [files[0]!, files[1]!, files[2]!, ...files.slice(4)];
+      for (const [i, file] of graphs.entries()) {
+        progress({ phase: 'load', fraction: i / graphs.length });
         // URL loading lets ORT own the large model buffer; release every blob URL immediately.
-        const url = URL.createObjectURL(files[i]!);
+        const url = URL.createObjectURL(file);
         try {
           sessions.push(
             await ort.InferenceSession.create(url, {
@@ -65,7 +73,15 @@ export class Engine {
         }
       }
       const vocabulary = parseVocabulary(await files[3]!.text());
-      return new Engine(sessions[0]!, sessions[1]!, sessions[2]!, vocabulary, quantization, model);
+      return new Engine(
+        sessions[0]!,
+        sessions[1]!,
+        sessions[2]!,
+        vocabulary,
+        quantization,
+        model,
+        sessions[3],
+      );
     } catch (error) {
       await Promise.allSettled(sessions.map((s) => s.release()));
       throw error;
@@ -75,15 +91,25 @@ export class Engine {
   private async chunk(audio: Float32Array): Promise<Word[]> {
     const waveforms = new ort.Tensor('float32', audio, [1, audio.length]);
     const waveforms_lens = new ort.Tensor('int64', BigInt64Array.of(BigInt(audio.length)), [1]);
+    const promptIndex =
+      this.model.promptIndex === undefined
+        ? undefined
+        : new ort.Tensor('int64', BigInt64Array.of(BigInt(this.model.promptIndex)), []);
     let features: Record<string, ort.Tensor> = {};
     let encoded: Record<string, ort.Tensor> = {};
+    let prompted: Record<string, ort.Tensor> = {};
     try {
       features = await this.preprocessor.run({ waveforms, waveforms_lens });
       encoded = await this.encoder.run({
         audio_signal: features.features!,
         length: features.features_lens!,
       });
-      const output = encoded.outputs!;
+      if (this.prompt && promptIndex)
+        prompted = await this.prompt.run({
+          encoder_states: encoded.encoder_states!,
+          prompt_index: promptIndex,
+        });
+      const output = prompted.outputs ?? encoded.outputs!;
       const [batch, channels, frames] = output.dims;
       const length = Number(encoded.encoded_lengths!.data[0]);
       if (batch !== 1 || !channels || !frames || length > frames || length < 1)
@@ -93,8 +119,10 @@ export class Engine {
     } finally {
       waveforms.dispose();
       waveforms_lens.dispose();
+      promptIndex?.dispose();
       dispose(features);
       dispose(encoded);
+      dispose(prompted);
     }
   }
 

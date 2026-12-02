@@ -82,6 +82,72 @@ function danishAssets(quantization: Quantization): Asset[] {
   ].map((name) => ({ name, ...danishFiles[name]! }));
 }
 
+export const NORWEGIAN_MODEL = 'KlangAI/pianissimo-no-onnx' as const;
+export const NORWEGIAN_REVISION = '787efb7be7493f05df20fa8693772d68ce1f3304';
+const norwegianFiles: Record<string, Omit<Asset, 'name'>> = {
+  'encoder-model.int8.onnx': {
+    bytes: 648153975,
+    sha256: 'dda868690225e5348ac1c2cc31957959afe1970119bd6542559f6845a111309a',
+  },
+  'decoder_joint-model.int8.onnx': {
+    bytes: 53639765,
+    sha256: '073abf9dfd0ce7b6599dd601d42282b2f080da10afae634f2c7989b153295314',
+  },
+  'encoder-model.int4.onnx': {
+    bytes: 514192416,
+    sha256: 'af5aeb096284d906333a00c1a6eb085d9a3df507c36eaaeca3274e28c5c73c36',
+  },
+  'decoder_joint-model.int4.onnx': {
+    bytes: 28480555,
+    sha256: '3c111dce2545b15572fc39c3c1425cecfa26703d46f6c28e4eb8efb6400bdf94',
+  },
+  'nemo128.onnx': {
+    bytes: 138824,
+    sha256: '5b4a84c52eeaa615dc46d781cc7e4598f9b432184831d57493c48adcd01371a9',
+  },
+  'vocab.txt': {
+    bytes: 93939,
+    sha256: 'd58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d',
+  },
+  'prompt.onnx': {
+    bytes: 17839475,
+    sha256: 'fecaff2a6e3a95e2f7c441263062f7f04d33ea80bdcee308f7e93c4c4dbc2879',
+  },
+};
+function norwegianAssets(quantization: Quantization): Asset[] {
+  if (quantization !== 'int8' && quantization !== 'int4') throw new Error('Unknown model variant.');
+  return [
+    `encoder-model.${quantization}.onnx`,
+    `decoder_joint-model.${quantization}.onnx`,
+    'nemo128.onnx',
+    'vocab.txt',
+  ].map((name) => ({ name, ...norwegianFiles[name]! }));
+}
+/**
+ * The Norwegian encoder has Bokmål built in, so stock Parakeet tools get Bokmål. It also returns
+ * `encoder_states`, the states before the written-standard prompt. Nynorsk runs those through
+ * prompt.onnx with another prompt index, which replaces the encoder's `outputs`.
+ */
+export const BOKMAL_PROMPT = 103;
+export const NYNORSK_PROMPT = 104;
+export const PROMPT_FILE = 'prompt.onnx';
+function nynorskAssets(quantization: Quantization): Asset[] {
+  return [...norwegianAssets(quantization), { name: PROMPT_FILE, ...norwegianFiles[PROMPT_FILE]! }];
+}
+/** Throws unless the sessions expose the prompt interface described above. */
+export function checkPromptInterface(
+  encoder: { outputNames: readonly string[] },
+  prompt: { inputNames: readonly string[]; outputNames: readonly string[] },
+): void {
+  if (
+    !encoder.outputNames.includes('encoder_states') ||
+    !prompt.inputNames.includes('encoder_states') ||
+    !prompt.inputNames.includes('prompt_index') ||
+    !prompt.outputNames.includes('outputs')
+  )
+    throw new Error('This model cannot transcribe in the selected written standard.');
+}
+
 export const PARAKEET_REVISION = '8f23f0c03c8761650bdb5b40aaf3e40d2c15f1ce';
 const parakeetFiles: Record<string, Omit<Asset, 'name'>> = {
   'encoder-model.int8.onnx': {
@@ -150,9 +216,11 @@ interface ModelDefinition {
   durationBins: number;
   quantizations: readonly Quantization[];
   assets: (quantization: Quantization) => Asset[];
+  /** Run through prompt.onnx after the encoder; the last asset must be that file. */
+  promptIndex?: number;
 }
 /** Entries use 16 kHz audio, 128-bin preprocessing and an 80 ms TDT frame stride. */
-export const MODELS: readonly ModelDefinition[] = [
+export const REGISTERED_MODELS: readonly ModelDefinition[] = [
   {
     id: 'pianissimo-sv',
     language: 'sv',
@@ -180,6 +248,33 @@ export const MODELS: readonly ModelDefinition[] = [
     assets: danishAssets,
   },
   {
+    id: 'pianissimo-nb',
+    language: 'nb',
+    label: 'Norwegian Bokmål',
+    name: 'Pianissimo',
+    repo: NORWEGIAN_MODEL,
+    revision: NORWEGIAN_REVISION,
+    baseUrl: `https://huggingface.co/${NORWEGIAN_MODEL}/resolve/${NORWEGIAN_REVISION}/`,
+    cacheDirectory: `pianissimo-no-${NORWEGIAN_REVISION}`,
+    durationBins: 5,
+    quantizations: ['int8', 'int4'],
+    assets: norwegianAssets,
+  },
+  {
+    id: 'pianissimo-nn',
+    language: 'nn',
+    label: 'Norwegian Nynorsk',
+    name: 'Pianissimo',
+    repo: NORWEGIAN_MODEL,
+    revision: NORWEGIAN_REVISION,
+    baseUrl: `https://huggingface.co/${NORWEGIAN_MODEL}/resolve/${NORWEGIAN_REVISION}/`,
+    cacheDirectory: `pianissimo-no-${NORWEGIAN_REVISION}`,
+    durationBins: 5,
+    quantizations: ['int8', 'int4'],
+    assets: nynorskAssets,
+    promptIndex: NYNORSK_PROMPT,
+  },
+  {
     id: 'parakeet-tdt-v3',
     language: undefined,
     label: 'Multilingual · Parakeet',
@@ -193,6 +288,18 @@ export const MODELS: readonly ModelDefinition[] = [
     assets: parakeetAssets,
   },
 ];
+export function isPinned(model: ModelDefinition): boolean {
+  return (
+    /^[0-9a-f]{40}$/u.test(model.revision) &&
+    model.quantizations.every((quantization) =>
+      model
+        .assets(quantization)
+        .every((asset) => asset.bytes > 0 && /^[0-9a-f]{64}$/u.test(asset.sha256)),
+    )
+  );
+}
+/** Selectable models. A registered model without a pinned revision and hashes is never offered. */
+export const MODELS: readonly ModelDefinition[] = REGISTERED_MODELS.filter(isPinned);
 export function getModel(id: string = 'pianissimo-sv'): ModelDefinition {
   const model = MODELS.find((model) => model.id === id);
   if (!model) throw new Error('This language model is not available.');
