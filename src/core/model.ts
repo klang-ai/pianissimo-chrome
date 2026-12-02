@@ -83,7 +83,7 @@ function danishAssets(quantization: Quantization): Asset[] {
 }
 
 export const NORWEGIAN_MODEL = 'KlangAI/pianissimo-no-onnx' as const;
-export const NORWEGIAN_REVISION = '0069401253be113f60dc8e0fa9a80ae8cd9a0f0d';
+export const NORWEGIAN_REVISION = '787efb7be7493f05df20fa8693772d68ce1f3304';
 const norwegianFiles: Record<string, Omit<Asset, 'name'>> = {
   'encoder-model.int8.onnx': {
     bytes: 648153975,
