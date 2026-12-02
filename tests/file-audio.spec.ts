@@ -43,8 +43,9 @@ for (const fixture of [
       for await (const chunk of decodeAudioChunks(file)) {
         const audio = chunk.audio as Float32Array;
         duration = chunk.duration;
-        if (!chunks.length && file.name.endsWith('.mp3')) {
-          // WebCodecs retains MP3 encoder priming that decodeAudioData trims.
+        if (!chunks.length && !file.name.endsWith('.wav')) {
+          // decodeAudioData and WebCodecs can trim a different amount of codec delay at the
+          // start (MP3 priming; Chrome 158 also trims 8 more Opus samples at 16 kHz).
           // Determine one global offset, then require it to match every decoded window.
           let best = Infinity;
           for (let offset = -1600; offset <= 1600; offset++) {
