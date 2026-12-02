@@ -48,7 +48,7 @@ https://klang.ai/
 
 **offscreen:** The offscreen document owns audio capture and local model inference so a recording or transcription continues when the toolbar popup closes.
 
-**unlimitedStorage:** The extension caches verified speech model files locally. Each model variant requires approximately 515–684 MB; users can download more than one variant and remove caches in Settings.
+**unlimitedStorage:** The extension caches verified speech model files locally. Each model variant requires approximately 515–720 MB; users can download more than one variant and remove caches in Settings.
 
 **Remote code:** No remotely hosted executable code. JavaScript and WebAssembly are bundled. Downloaded ONNX model weights and vocabulary are data, pinned to a revision and SHA-256 verified before use. The extension does not fetch JavaScript or WASM from a CDN.
 

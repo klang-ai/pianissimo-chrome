@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 - Norwegian transcription with Klang Pianissimo for Norwegian (INT8 and INT4). Choose **Norwegian Bokmål** or **Norwegian Nynorsk**; both use the same download.
 
