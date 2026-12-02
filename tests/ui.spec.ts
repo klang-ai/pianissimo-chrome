@@ -129,17 +129,21 @@ test('Danish selection shows its download, precisions and model page', async ({ 
   );
 });
 
-test('Norwegian Bokmål and Nynorsk share one download and model page', async ({ page }) => {
+test('Norwegian Bokmål and Nynorsk share one download and model page; Nynorsk adds prompt.onnx', async ({
+  page,
+}) => {
   await page.goto('/popup.html');
   if (!norwegianPinned) {
     await expect(page.locator('#language option', { hasText: 'Norwegian' })).toHaveCount(0);
     return;
   }
+  const megabytes = async () =>
+    Number((await page.locator('#download-size').textContent())!.match(/\d+/u)![0]);
   await page.locator('#language').selectOption('pianissimo-nb');
-  const size = await page.locator('#download-size').textContent();
+  const bokmal = await megabytes();
   await page.locator('#language').selectOption('pianissimo-nn');
   await expect(page.locator('#language option:checked')).toHaveText('Norwegian Nynorsk');
-  await expect(page.locator('#download-size')).toHaveText(size!);
+  expect((await megabytes()) - bokmal).toBe(18);
   await page.locator('#settings-open').click();
   await expect(page.locator('#model-name')).toHaveText('Pianissimo');
   await expect(page.locator('#quantization option')).toHaveCount(2);
